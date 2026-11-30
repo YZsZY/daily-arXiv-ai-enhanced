@@ -2,9 +2,18 @@ name: arXiv-daily-ai-enhanced
 
 on:
   schedule:
-    # arXiv 在美东时间 20:00 公告（夏令时 UTC 00:00，冬令时 UTC 01:00），需晚于两者
-    - cron: "45 1 * * *"
+    # arXiv 在美东时间 20:00 公告（夏令时 UTC 00:00，冬令时 UTC 01:00），需晚于两者；
+    # 避开整点等高负载时段。GitHub 可能丢弃定时运行，第二个时间点作为补跑，
+    # 当天已处理过时会在 precheck 中跳过。
+    # 若定时任务停止触发（手动运行仍正常），修改 cron 值并提交即可重新激活。
+    - cron: "17 2 * * *"
+    - cron: "17 7 * * *"
   workflow_dispatch:
+
+# 同一时间只运行一个实例，后到的运行能看到前一次的提交并跳过
+concurrency:
+  group: arxiv-daily
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -261,7 +270,7 @@ jobs:
           done
 
       - name: Notify Feishu
-        if: always()
+        if: always() && steps.precheck.outputs.skip_today != 'true'
         env:
           FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
           FEISHU_BOT_SECRET: ${{ secrets.FEISHU_BOT_SECRET }}
